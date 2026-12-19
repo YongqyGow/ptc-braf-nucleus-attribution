@@ -3,9 +3,11 @@
 
 One tile is one model input and one OOF prediction row: there is no ROI or WSI
 bagging and no aggregation. Fold membership is inherited from the manifest
-(``held_out_fold``). The head is a single ``torch.nn.Linear(1536, 1)`` on
-per-fold z-scored embeddings, trained with AdamW and BCE-with-logits (30 epochs,
-batch 512, lr 3e-3, weight decay 1e-4, gradient clipping 5.0, seed 20260806).
+(``held_out_fold``); the five-fold split was made at the patient level, so all
+tiles from a patient fall in the same fold. The head is a single
+``torch.nn.Linear(1536, 1)`` on per-fold z-scored embeddings,
+trained with AdamW and BCE-with-logits (30 epochs, batch 512, lr 3e-3, weight
+decay 1e-4, gradient clipping 5.0, seed 20260806).
 
 This one script covers both encoders (``--encoder gigapath|uni2h``); only the
 embedding matrix and the recorded encoder name differ, the training recipe is
@@ -95,7 +97,7 @@ def read_inputs(cache_path: Path, manifest_path: Path) -> tuple[np.ndarray, pd.D
 
 
 def patient_fold_guard(tiles: pd.DataFrame) -> None:
-    """Guard on the manifest: report any ``patient_root`` spanning more than one ``held_out_fold``."""
+    """Raise if one ``patient_root`` appears in more than one ``held_out_fold``."""
     spans = tiles.groupby("patient_root").held_out_fold.nunique()
     if int(spans.max()) > 1:
         offenders = spans[spans > 1].index.tolist()
