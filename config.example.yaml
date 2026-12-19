@@ -1,0 +1,79 @@
+# Example configuration for the BRAF V600E nuclear-localisation code package.
+#
+# Copy to config.yaml and fill in every path below. The scripts take these
+# values as command-line arguments; nothing in this package contains a
+# hard-coded absolute path, drive letter or user name.
+#
+#   cp config.example.yaml config.yaml
+#
+# Suggested flow (see README.md for the full argument list):
+#   python 01_extract_gigapath.py --rgb-dir "$paths.rgb_shards" ...
+
+paths:
+  # Inputs (you provide these).
+  rgb_shards: ./data/rgb_shards              # HDF5 RGB tile shards (N, 224, 224, 3) uint8
+  tile_manifest: ./data/tile_manifest.csv    # field/label/fold table for the linear head
+  instance_manifest: ./data/nuclei.csv       # one row per nucleus (see 04_ docstring)
+  dense_maps: ./work/dense_maps              # per-shard dense effect maps (chunk 6)
+  spatial_maps: ./work/spatial_maps          # per-shard compartment fraction maps (chunk 6)
+  tcga_embeddings: ./work/tcga_embeddings    # per-shard GigaPath TCGA embedding HDF5
+
+  # Model weights (download separately, not shipped here).
+  gigapath_model: ./weights/prov-gigapath        # config.json + pytorch_model.bin
+  uni2h_model: ./weights/uni2h                   # pytorch_model.bin
+  hovernet_checkpoint: ./weights/hovernet/hovernet_fast-pannuke.pth
+  hovernet_source: ./weights/hovernet/hovernet.py  # HoVerNet class definition
+  lemon_dir: ./weights/lemon                      # lemon.pth.tar, model.py, vits.py, mean_std.json
+
+  # Outputs.
+  out_gigapath: ./work/gigapath
+  out_uni2h: ./work/uni2h
+  out_hovernet: ./work/hovernet
+  out_lemon: ./work/lemon
+  out_oof_gigapath: ./work/oof_gigapath
+  out_oof_uni2h: ./work/oof_uni2h
+  out_attribution: ./work/attribution
+  out_tcga_scores: ./work/tcga_scores
+  tcga_summary: ./work/tcga_summary.json
+
+runtime:
+  gpu: 0
+  # Per-script batch sizes. GigaPath is a ViT-g at 224 px: keep it small.
+  gigapath_batch_size: 8
+  uni2h_batch_size: 2
+  hovernet_tile_batch: 8
+  hovernet_min_size: 1
+  lemon_batch: 256
+  lemon_threads: 6
+
+# Fixed analysis constants. These are defaults repeated here for documentation;
+# changing them invalidates comparability with the published results.
+image:
+  tile_px: 224
+  target_mpp_um: 0.5            # tile field of view = 112 um
+  imagenet_mean: [0.485, 0.456, 0.406]
+  imagenet_std: [0.229, 0.224, 0.225]
+
+hovernet:
+  window_px: 256
+  valid_px: 164
+  np_threshold: 0.5
+  peak_min_distance: 4
+
+lemon:
+  target_mpp_um: 0.25           # fixed analysis resolution
+  window_px: 40                 # 10 um
+  stride_px: 20                 # 50% overlap
+
+linear_head:
+  encoder: gigapath             # gigapath | uni2h
+  embed_dim: 1536
+  epochs: 30
+  batch_size: 512
+  learning_rate: 0.003
+  weight_decay: 0.0001
+  seed: 20260806
+
+statistics:
+  alpha: 0.05
+  holm_family: 2                # 2 metrics (raw and area-normalised), each a paired within-tile test
